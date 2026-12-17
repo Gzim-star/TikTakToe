@@ -1,245 +1,318 @@
-<!doctype html>
-<html lang="de">
+<!DOCTYPE html>
+<html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <title>88-Töne Wörter-Drop</title>
-  <style>
-    body {
-      margin: 0;
-      background: #12151f;
-      color: #eef2ff;
-      font-family: system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-      padding: 16px;
-    }
-    canvas {
-      background: #1a1f2e;
-      border: 2px solid #394466;
-      border-radius: 10px;
-    }
-    .controls {
-      display: flex;
-      gap: 12px;
-      align-items: center;
-      font-size: 14px;
-    }
-    button {
-      background: #4f6ef7;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 14px;
-      cursor: pointer;
-      font-weight: 600;
-    }
-    button:active {
-      background: #3651d4;
-    }
-  </style>
+<meta charset="UTF-8">
+<title>Tic-Tac-Toe Player vs AI</title>
+
+<style>
+html, body {
+  height: 100%;
+  margin: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-family: Arial, sans-serif;
+  background: #000000;
+  overflow: hidden;
+}
+
+#gameContainer { text-align: center; }
+
+#board {
+  display: grid;
+  grid-template-columns: repeat(3, 150px);
+  grid-template-rows: repeat(3, 150px);
+  gap: 10px;
+  margin: 0 auto;
+}
+
+.cell {
+  width: 150px;
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 72px;
+  cursor: pointer;
+  transition: all 0.3s;
+  color: white;
+  font-weight: bold;
+  border-radius: 12px;
+}
+
+.cell:hover { transform: scale(1.05); filter: brightness(1.2); }
+.highlight { background: #ffe082 !important; color: #000 !important; }
+
+#timer {
+  margin-top: 10px;
+  font-size: 22px;
+}
+
+.timer-green { color: #4caf50; }
+.timer-yellow { color: #ffeb3b; }
+.timer-red { color: #f44336; animation: pulse 1s infinite; }
+
+@keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.2); } 100% { transform: scale(1); } }
+
+#message, #scoreboard, #level { margin-top: 10px; color: white; }
+
+button {
+  padding: 12px 25px;
+  margin-top: 20px;
+  font-size: 18px;
+  background: #00000000;
+  color: white;
+  border: none;
+  border-radius: 6px;
+}
+
+@media (max-width: 600px) {
+  #board { grid-template-columns: repeat(3, 100px); grid-template-rows: repeat(3, 100px); }
+  .cell { width: 100px; height: 100px; font-size: 48px; }
+}
+</style>
 </head>
+
 <body>
-  <div class="controls">
-    <span id="hud">Buchstabe: – | Tasten: – | Wort: –</span>
-    <button id="dropFastBtn">dropFast halten (↓)</button>
-    <button id="clearBtn">Wort leeren</button>
+<div id="gameContainer">
+  <div id="board"></div>
+  <div id="timer">⏳ Time left: 6</div>
+  <div id="message"></div>
+  <div id="scoreboard">Player: 0 | AI: 0 | Draws: 0</div>
+
+  <div id="level">
+    Level:
+    <select id="levelSelect">
+      <option value="easy">Easy</option>
+      <option value="medium" selected>Medium</option>
+      <option value="hard">Hard</option>
+    </select>
   </div>
-  <canvas id="game" width="420" height="560"></canvas>
 
-  <script>
-    const canvas = document.getElementById("game");
-    const ctx = canvas.getContext("2d");
-    const hud = document.getElementById("hud");
-    const dropFastBtn = document.getElementById("dropFastBtn");
-    const clearBtn = document.getElementById("clearBtn");
+  <button onclick="resetGame()">©️2026</button>
+</div>
 
-    const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-    const SPECIAL_LOW = ["SPACE", "DEL", "JOKER", "OK", "END"]; // Tasten 1–5
-    const SPECIAL_HIGH = ["Ä", "Ö", "Ü", "ß", "BONUS"];          // Tasten 84–88
+<audio id="soundClick" src="https://www.soundjay.com/button/sounds/button-16.mp3"></audio>
+<audio id="soundWin" src="https://www.soundjay.com/button/sounds/button-3.mp3"></audio>
 
-    // Exakte Zuordnung: jeder Buchstabe A–Z erhält 3 Klaviertasten (Tasten 6–83)
-    const letterToKeys = {};
-    for (let i = 0; i < ALPHABET.length; i++) {
-      const firstKey = 6 + i * 3;
-      letterToKeys[ALPHABET[i]] = [firstKey, firstKey + 1, firstKey + 2];
+<script>
+// 🔒 Tic-Tac-Toe Original by Gëzim Hasani
+const gameID = "2025-GH-TTT01"; // eindeutige ID für dein Spiel
+const gameVersion = "1.0.0";
+const creationDate = "2025-12-14";
+
+let board = ['', '', '', '', '', '', '', '', ''];
+let gameOver = false;
+let scores = { player: 0, ai: 0, draw: 0 };
+
+let timer = 6;
+let timerInterval;
+
+const boardDiv = document.getElementById('board');
+const timerDiv = document.getElementById('timer');
+const messageDiv = document.getElementById('message');
+const scoreboardDiv = document.getElementById('scoreboard');
+const soundClick = document.getElementById('soundClick');
+const soundWin = document.getElementById('soundWin');
+const levelSelect = document.getElementById('levelSelect');
+
+function randomColor() {
+  const colors = ["#e57373","#f06292","#ba68c8","#9575cd","#7986cb","#64b5f6","#4dd0e1","#4db6ac","#81c784","#aed581","#fff176","#ffd54f","#ffb74d","#ff8a65"];
+  return colors[Math.floor(Math.random()*colors.length)];
+}
+
+/* ⏳ TIMER WITH STRESS */
+function startTimer() {
+  clearInterval(timerInterval);
+  timer = 6;
+  updateTimerUI();
+
+  timerInterval = setInterval(() => {
+    timer--;
+    updateTimerUI();
+
+    if (timer === 0) {
+      clearInterval(timerInterval);
+      aiMove();
     }
+  }, 1000);
+}
 
-    // Audio-Synthesizer für alle 88 Klaviertasten (1 = A0, 49 = A4/440 Hz, 88 = C8)
-    let audioCtx = null;
-    function keyToFreq(keyNumber) {
-      return 440 * Math.pow(2, (keyNumber - 49) / 12);
+function updateTimerUI() {
+  timerDiv.textContent = `⏳ Time left: ${timer}`;
+  timerDiv.className = '';
+
+  if (timer >= 4) timerDiv.classList.add('timer-green');
+  else if (timer >= 2) timerDiv.classList.add('timer-yellow');
+  else timerDiv.classList.add('timer-red');
+}
+
+function renderBoard() {
+  boardDiv.innerHTML = '';
+  board.forEach((cell, index) => {
+    const div = document.createElement('div');
+    div.className = 'cell';
+    div.textContent = cell;
+    if (cell === '') div.style.backgroundColor = randomColor();
+    div.onclick = () => playerMove(index);
+    boardDiv.appendChild(div);
+  });
+}
+
+function checkWinner(p) {
+  const wins = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+  return wins.some(w => w.every(i => board[i] === p));
+}
+
+function playerMove(index) {
+  if (board[index] !== '' || gameOver) return;
+  board[index] = 'X';
+  soundClick.play();
+  clearInterval(timerInterval);
+  renderBoard();
+
+  if (checkWinner('X')) {
+    gameOver = true;
+    scores.player++;
+    messageDiv.textContent = "You win! 🎉";
+    soundWin.play();
+    updateScore();
+    return;
+  }
+
+  if (board.every(c => c !== '')) {
+    gameOver = true;
+    scores.draw++;
+    messageDiv.textContent = "It's a draw! 🤝";
+    updateScore();
+    return;
+  }
+
+  setTimeout(aiMove, 400);
+}
+
+function aiMove() {
+  if (gameOver) return;
+
+  let move;
+  if (levelSelect.value === 'easy') move = randomMove();
+  else if (levelSelect.value === 'medium') move = mediumMove();
+  else move = hardMove();
+
+  board[move] = 'O';
+  renderBoard();
+
+  if (checkWinner('O')) {
+    gameOver = true;
+    scores.ai++;
+    messageDiv.textContent = "AI wins! 🤖";
+    soundWin.play();
+    updateScore();
+    return;
+  }
+
+  if (board.every(c => c !== '')) {
+    gameOver = true;
+    scores.draw++;
+    messageDiv.textContent = "It's a draw! 🤝";
+    updateScore();
+    return;
+  }
+
+  startTimer();
+}
+
+function randomMove() {
+  const empty = board.map((v,i)=>v===''?i:null).filter(v=>v!==null);
+  return empty[Math.floor(Math.random()*empty.length)];
+}
+
+function mediumMove() {
+  for (let i=0;i<9;i++) {
+    if (board[i]==='') {
+      board[i]='O';
+      if (checkWinner('O')) return i;
+      board[i]='';
     }
+  }
+  for (let i=0;i<9;i++) {
+    if (board[i]==='') {
+      board[i]='X';
+      if (checkWinner('X')) { board[i]=''; return i; }
+      board[i]='';
+    }
+  }
+  if (board[4]==='') return 4;
+  const corners=[0,2,6,8].filter(i=>board[i]==='');
+  if (corners.length) return corners[Math.floor(Math.random()*corners.length)];
+  return randomMove();
+}
 
-    function playPianoKey(keyNumber, duration = 0.28, volume = 0.14) {
-      if (!audioCtx) {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function hardMove() {
+  let bestScore = -Infinity;
+  let move;
+  for (let i=0;i<9;i++) {
+    if (board[i]==='') {
+      board[i]='O';
+      let score = minimax(board, 0, false);
+      board[i]='';
+      if (score > bestScore) {
+        bestScore = score;
+        move = i;
       }
-      if (audioCtx.state === "suspended") audioCtx.resume();
-
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(keyToFreq(keyNumber), now);
-
-      gain.gain.setValueAtTime(0.001, now);
-      gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(now);
-      osc.stop(now + duration);
     }
+  }
+  return move;
+}
 
-    const COLS = 7;
-    const CELL = 60;
-    const ROWS = 9;
-    const BASE_SPEED = 95;       // Pixel pro Sekunde normal
-    const DROP_FAST_SPEED = 560; // Pixel pro Sekunde bei dropFast
+function minimax(b, depth, isMax) {
+  if (checkWinner('O')) return 10 - depth;
+  if (checkWinner('X')) return depth - 10;
+  if (b.every(c => c !== '')) return 0;
 
-    const grid = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
-    let dropFast = false;
-    let collectedWord = "";
-    let active = null;
-    let lastTime = performance.now();
-
-    function spawnTile() {
-      const char = ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
-      const keys = letterToKeys[char];
-      const chosenKey = keys[Math.floor(Math.random() * keys.length)];
-      const col = Math.floor(Math.random() * COLS);
-      active = { char, keys, key: chosenKey, col, x: col * CELL, y: 0 };
-      updateHud();
-    }
-
-    function updateHud() {
-      if (!active) return;
-      hud.textContent =
-        `Buchstabe: ${active.char} | Tasten: ${active.keys[0]}–${active.keys[2]} (Ton #${active.key}) | Wort: ${collectedWord || "–"}`;
-    }
-
-    function floorYForColumn(col) {
-      for (let r = 0; r < ROWS; r++) {
-        if (grid[r][col]) return r * CELL;
-      }
-      return ROWS * CELL;
-    }
-
-    function lockTile() {
-      const row = Math.max(0, Math.min(ROWS - 1, Math.floor(active.y / CELL)));
-      grid[row][active.col] = { char: active.char, key: active.key };
-      collectedWord += active.char;
-
-      // Bei dropFast erklingen alle 3 Töne des Buchstabens kurz nacheinander
-      if (dropFast) {
-        active.keys.forEach((k, idx) => {
-          setTimeout(() => playPianoKey(k, 0.22, 0.12), idx * 45);
-        });
-      } else {
-        playPianoKey(active.key, 0.3, 0.14);
-      }
-
-      // Wenn Spalte voll ist, Feld zurücksetzen
-      if (row === 0) {
-        for (let r = 0; r < ROWS; r++) grid[r].fill(null);
-      }
-      spawnTile();
-    }
-
-    function update(dt) {
-      if (!active) spawnTile();
-      const speed = dropFast ? DROP_FAST_SPEED : BASE_SPEED;
-      active.y += speed * dt;
-
-      const limitY = floorYForColumn(active.col) - CELL;
-      if (active.y >= limitY) {
-        active.y = Math.max(0, limitY);
-        lockTile();
+  if (isMax) {
+    let best = -Infinity;
+    for (let i=0;i<9;i++) {
+      if (b[i]==='') {
+        b[i]='O';
+        best = Math.max(best, minimax(b, depth+1, false));
+        b[i]='';
       }
     }
-
-    function drawTile(x, y, char, keyNumber, highlight = false) {
-      ctx.fillStyle = highlight ? "#f59e0b" : "#3b82f6";
-      ctx.fillRect(x + 4, y + 4, CELL - 8, CELL - 8);
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 24px system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(char, x + CELL / 2, y + CELL / 2 - 4);
-      ctx.font = "11px system-ui, sans-serif";
-      ctx.fillText(`#${keyNumber}`, x + CELL / 2, y + CELL - 13);
-    }
-
-    function render() {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Dezentes Raster
-      ctx.strokeStyle = "#262e45";
-      for (let c = 1; c < COLS; c++) {
-        ctx.beginPath();
-        ctx.moveTo(c * CELL, 0);
-        ctx.lineTo(c * CELL, ROWS * CELL);
-        ctx.stroke();
-      }
-
-      for (let r = 0; r < ROWS; r++) {
-        for (let c = 0; c < COLS; c++) {
-          const tile = grid[r][c];
-          if (tile) drawTile(c * CELL, r * CELL, tile.char, tile.key, false);
-        }
-      }
-
-      if (active) {
-        drawTile(active.x, active.y, active.char, active.key, dropFast);
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i=0;i<9;i++) {
+      if (b[i]==='') {
+        b[i]='X';
+        best = Math.min(best, minimax(b, depth+1, true));
+        b[i]='';
       }
     }
+    return best;
+  }
+}
 
-    function loop(now) {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-      update(dt);
-      render();
-      requestAnimationFrame(loop);
-    }
+function updateScore() {
+  scoreboardDiv.textContent =
+    `Player: ${scores.player} | AI: ${scores.ai} | Draws: ${scores.draw}`;
+}
 
-    window.addEventListener("keydown", (e) => {
-      if (!active) return;
-      if (e.key === "ArrowLeft" && active.col > 0) {
-        const nextCol = active.col - 1;
-        if (active.y + CELL <= floorYForColumn(nextCol)) {
-          active.col = nextCol;
-          active.x = nextCol * CELL;
-        }
-      } else if (e.key === "ArrowRight" && active.col < COLS - 1) {
-        const nextCol = active.col + 1;
-        if (active.y + CELL <= floorYForColumn(nextCol)) {
-          active.col = nextCol;
-          active.x = nextCol * CELL;
-        }
-      } else if (e.key === "ArrowDown" || e.key === " ") {
-        e.preventDefault();
-        dropFast = true;
-      }
-    });
+function resetGame() {
+  board=['','','','','','','','',''];
+  gameOver=false;
+  messageDiv.textContent='';
+  renderBoard();
+  startTimer();
+}
 
-    window.addEventListener("keyup", (e) => {
-      if (e.key === "ArrowDown" || e.key === " ") dropFast = false;
-    });
-
-    dropFastBtn.addEventListener("pointerdown", () => (dropFast = true));
-    dropFastBtn.addEventListener("pointerup", () => (dropFast = false));
-    dropFastBtn.addEventListener("pointerleave", () => (dropFast = false));
-    clearBtn.addEventListener("click", () => {
-      collectedWord = "";
-      updateHud();
-    });
-
-    spawnTile();
-    requestAnimationFrame(loop);
-  </script>
+renderBoard();
+startTimer();
+</script>
 </body>
 </html>
 
